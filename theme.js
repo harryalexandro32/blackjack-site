@@ -317,6 +317,74 @@
     });
   };
 
+  // ---------- the action bar always in reach ----------
+  // On a short screen (a laptop, a phone turned sideways, a tablet in portrait) the buttons under the table can
+  // end up below the edge of the window, so you'd have to scroll to play. When that happens they float at the
+  // bottom of the window instead, and drop back into place once their spot is on screen. A placeholder keeps
+  // their space while they float, so nothing else on the page moves. Every game names its bars with these ids.
+  // The buttons come first (they sit lowest); your hand floats above them when it is off screen too, since
+  // playing means tapping your cards or tiles as well.
+  const FLOAT_IDS = ["actRow", "betweenRow", "claimRow", "actions", "clueForm", "myHand", "handWrap"];
+  const floatCss = document.createElement("style");
+  floatCss.textContent = `
+.cr-float { position: fixed !important; left: 50% !important; right: auto !important; top: auto !important; transform: translateX(-50%) !important;
+  z-index: 40; width: max-content; max-width: calc(100vw - 16px); box-sizing: border-box; margin: 0 !important; flex-wrap: wrap;
+  padding: 8px 10px; border-radius: 16px; background: linear-gradient(var(--rail-hi, #4a2d1c), var(--rail, #2b1910)); border: 1px solid var(--line, rgba(230,214,168,.15));
+  box-shadow: 0 8px 26px rgba(0,0,0,.55), 0 0 0 1px rgba(0,0,0,.35); }
+.cr-float-spot { flex: none; pointer-events: none; }`;
+  document.head.appendChild(floatCss);
+
+  function floatBars() {
+    const els = FLOAT_IDS.map(id => document.getElementById(id)).filter(Boolean);
+    if (!els.length) return;
+    const spots = new Map();
+    let queued = false;
+    const set = (el, prop, v) => { if (el.style[prop] !== v) el.style[prop] = v; };
+    const check = () => {
+      queued = false;
+      let stack = 0;
+      for (const el of els) {
+        let spot = spots.get(el);
+        const floating = el.classList.contains("cr-float");
+        const shown = el.getClientRects().length > 0;          // false while hidden, or while its screen is hidden
+        const here = (floating && spot ? spot : el).getBoundingClientRect();
+        const h = el.offsetHeight;
+        // float when the bar's own spot is below the bottom of the window (not when you scrolled down past it),
+        // and never a bar taller than 40% of the window (a long list of votes is better left in the page)
+        const want = shown && h > 0 && h <= innerHeight * 0.4 && here.bottom > innerHeight + 1;
+        if (want) {
+          if (!spot) { spot = document.createElement("div"); spot.className = "cr-float-spot"; spot.setAttribute("aria-hidden", "true"); spots.set(el, spot); }
+          if (!floating) {
+            const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+            set(spot, "width", r.width + "px");
+            set(spot, "margin", cs.margin);
+            el.before(spot);
+            el.classList.add("cr-float");
+          }
+          set(spot, "height", h + "px");
+          set(spot, "display", "block");
+          set(el, "bottom", `calc(${10 + stack}px + env(safe-area-inset-bottom, 0px))`);
+          stack += h + 8;
+        } else if (floating) {
+          el.classList.remove("cr-float");
+          set(el, "bottom", "");
+          if (spot) set(spot, "display", "none");
+        }
+      }
+    };
+    const soon = () => { if (!queued) { queued = true; setTimeout(check, 16); } };
+    addEventListener("scroll", soon, { passive: true });
+    addEventListener("resize", soon);
+    new ResizeObserver(soon).observe(document.body);
+    const mo = new MutationObserver(soon);
+    els.forEach(el => mo.observe(el, { attributes: true, attributeFilter: ["hidden"], childList: true, subtree: true }));
+    document.querySelectorAll(".screen, [id^='scr']").forEach(s => mo.observe(s, { attributes: true, attributeFilter: ["hidden"] }));
+    // the table above can change size without any of the above noticing (cards dealt, a banner): look again now and then
+    setInterval(soon, 600);
+    soon();
+  }
+  document.addEventListener("DOMContentLoaded", floatBars);
+
   // ---------- header buttons and the picker ----------
   document.addEventListener("DOMContentLoaded", () => {
     decoLayer = document.createElement("div");
