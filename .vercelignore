@@ -3,3 +3,5 @@ supabase/.temp
 *.test.mjs
 .vercel
 .env*
+supabase/functions/_shared/mystery-cases
+tools
