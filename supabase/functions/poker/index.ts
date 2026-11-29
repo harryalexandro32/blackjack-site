@@ -51,14 +51,14 @@ async function load(by: { id?: string; code?: string }) {
 
 async function commit(roomId: string, version: number, state: any) {
   const M = rulesFor(state);
-  const { error } = await db.rpc("poker_commit", {
+  const { data, error } = await db.rpc("poker_commit", {
     p_room: roomId, p_version: version, p_state: state, p_public: M.publicState(state), p_status: M.roomStatus(state), p_cast: await sealCast(state, M)
   });
   if (error) {
-    if (String(error.message).includes("version_conflict")) return false;
+    if (String(error.message).includes("version_conflict")) return false;   // databases from before 0006
     throw error;
   }
-  return true;
+  return Number(data) > 0;   // 0 = someone else saved first: retry
 }
 
 async function createRoom(body: any) {
