@@ -175,6 +175,9 @@ test("mahjong rooms: settings are checked; the minimum is 0 or 3 faan", () => {
   assert.strictEqual(R.validateSettings({ ...settingsM, minFaan: 3 }).minFaan, 3);
   assert.strictEqual(R.validateSettings({ ...settingsM, minFaan: 7 }).minFaan, 0);
   assert.throws(() => R.validateSettings({ ...settingsM, pointValue: 0 }));
+  assert.strictEqual(R.validateSettings(settingsM).coach, true);
+  assert.strictEqual(R.validateSettings({ ...settingsM, coach: "off" }).coach, false);
+  assert.strictEqual(R.validateSettings({ ...settingsM, coach: "on" }).coach, true);
 });
 
 test("bot levels: the room accepts expert, and only expert keeps a perfect tile count", () => {

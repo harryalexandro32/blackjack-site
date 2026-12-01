@@ -184,6 +184,8 @@ export class OnlineMystery {
   answer(i, mode) { return this.send("answer", { i, mode }); }
   accuse(target, weapon) { return this.send("accuse", { target, weapon }); }
   settings(settings) { return this.send("settings", { settings }); }
+  addBot() { return this.send("addBot"); }
+  removeBot() { return this.send("removeBot"); }
   chat(text, channel) { return this.send("chat", { text, channel }); }
   react(emoji) { return this.send("react", { emoji }); }
   setPrefs(p) { return this.send("prefs", p); }

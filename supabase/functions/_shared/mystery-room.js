@@ -1,5 +1,6 @@
 // Murder Mystery rooms on the server: a lobby of people, the host's pick of case, the phase clock, the room chat
-// and a tally of wins. No bots (it's a talking game). Pure functions over JSON.
+// and a tally of wins. Pure functions over JSON. The host can add simple bots to fill seats (mainly for testing):
+// they act at once, at random, within the rules (a bot killer lies now and then; innocent bots tell the truth).
 // Someone who leaves mid-game stays in the story: their character answers truthfully on their own.
 import * as M from "./mystery-engine.js";
 import { CASES, caseById } from "./mystery-cases/index.js";
@@ -41,6 +42,50 @@ function uniqueName(state, name, selfId) {
   if (!taken.has(name.toLowerCase())) return name;
   for (let k = 2; ; k++) { const n = `${name.slice(0, LIMITS.nameLen - 2)} ${k}`; if (!taken.has(n.toLowerCase())) return n; }
 }
+// ---------- bots ----------
+const BOT_NAMES = ["Rosa", "Kenji", "Amara", "Luis", "Priya", "Otto", "Mei", "Walt"];
+const isBot = id => typeof id === "string" && id.startsWith("bot:");
+function addBot(state) {
+  if (state.seats.length >= LIMITS.maxPeople) fail("This room is full (8 people at most).");
+  const used = new Set(state.seats.map(s => s.name.toLowerCase()));
+  const free = BOT_NAMES.find(n => !used.has(("bot " + n).toLowerCase()));
+  const name = free ? "Bot " + free : uniqueName(state, "Bot", null);
+  state.botSeq = (state.botSeq || 0) + 1;
+  state.seats.push({ id: "bot:" + state.botSeq, name, avatar: "", bot: true });
+}
+function removeBot(state) {
+  const i = state.seats.map(s => !!s.bot).lastIndexOf(true);
+  if (i < 0) fail("There are no bots to remove.");
+  state.seats.splice(i, 1);
+}
+const tryAll = (list, fn) => { for (const x of list.sort(() => rand() - 0.5)) { try { fn(x); return true; } catch { /* next */ } } return false; };
+// Every bot still owing a move for this phase makes one.
+function botsAct(state, c) {
+  const g = state.g;
+  state.inGame.forEach((id, s) => {
+    if (!isBot(id) || state.away.includes(s) || g.finished) return;
+    try {
+      if (g.phase === "brief" && !g.ready[s]) M.setReady(g, s);
+      else if (g.phase === "clue" && g.clueVotes[s] === undefined) M.voteClue(g, c, s, pickOne(c.clues.filter(x => !g.opened.includes(x.id))).id);
+      else if (g.phase === "ask" && !g.questions[s]) {
+        const chars = c.cast.map(x => x.id).filter(x => x !== g.chars[s]), topics = M.topicsFor(c);
+        tryAll(chars, char => { if (!tryAll(topics.slice(), topic => M.ask(g, c, s, { char, topic }))) throw 0; });
+      } else if (g.phase === "answer") {
+        g.pending.forEach((q, i) => {
+          if (q.seat !== s || g.answers[i]) return;
+          const modes = M.answerOptions(g, c, s, q).map(o => o.mode);
+          const mode = modes.includes("lie") && rand() < 0.35 ? "lie" : modes.includes("dodge") && rand() < 0.5 ? "dodge" : "truth";
+          M.answer(g, c, s, i, mode);
+        });
+      } else if (g.phase === "accuse" && M.canVote(g, s) && !g.accVotes[s]) {
+        const suspects = [...Array(g.n).keys()].filter(t => t !== s && !g.arrested.includes(t));
+        const target = suspects.length && rand() < 0.8 ? pickOne(suspects) : -1;
+        M.accuse(g, c, s, { target, weapon: target >= 0 && rand() < 0.5 ? pickOne(c.objects).id : null });
+      }
+    } catch { /* a bot never blocks the game: the clock moves on without it */ }
+  });
+}
+
 function addPerson(state, { id, name, tokenHash, avatar }) {
   if (state.seats.length >= LIMITS.maxPeople) fail("This room is full (8 people at most).");
   const clean = uniqueName(state, cleanName(name), id);
@@ -77,7 +122,7 @@ function waiting(state) {
   else if (g.phase === "ask") list = M.askWaiting(g);
   else if (g.phase === "answer") list = M.answerWaiting(g).map(i => g.pending[i].seat);
   else if (g.phase === "accuse") list = M.accuseWaiting(g);
-  return list.filter(s => !away(s));
+  return list.filter(s => !away(s) && !isBot(state.inGame[s]));
 }
 const PHASE_SETTING = { brief: "readSeconds", clue: "clueSeconds", ask: "askSeconds", answer: "answerSeconds", accuse: "talkSeconds" };
 const phaseMs = (state, g) => state.settings[PHASE_SETTING[g.phase]] * 1000;
@@ -100,7 +145,8 @@ function advance(state, c) {
 function settle(state, now) {
   const g = state.g;
   setClock(state, now);
-  for (let guard = 0; guard < 12 && g && !g.finished; guard++) {
+  for (let guard = 0; guard < 40 && g && !g.finished; guard++) {
+    botsAct(state, theCase(state));
     const due = !!(state.deadline && now >= state.deadline);
     if (!due && waiting(state).length) break;
     advance(state, theCase(state));
@@ -161,6 +207,8 @@ export function applyAction(state, action, ctx) {
     case "ask": needPlaying(); engine(() => M.ask(state.g, c, mySeat, { char: String(action.char || ""), topic: String(action.topic || "") })); break;
     case "answer": needPlaying(); engine(() => M.answer(state.g, c, mySeat, +action.i, String(action.mode || ""))); break;
     case "accuse": needPlaying(); engine(() => M.accuse(state.g, c, mySeat, { target: Number.isInteger(action.target) ? action.target : -1, weapon: action.weapon ? String(action.weapon) : null })); break;
+    case "addBot": needHost(); if (running(state)) fail("Add bots between games."); addBot(state); break;
+    case "removeBot": needHost(); if (running(state)) fail("Remove bots between games."); removeBot(state); break;
     case "settings":
       needHost();
       if (running(state)) fail("Change the settings between games.");
@@ -177,7 +225,7 @@ export function applyAction(state, action, ctx) {
       if (running(state) && mySeat >= 0) { state.ghosts[me] = { ...seatInfo(state, me) }; if (!state.away.includes(mySeat)) state.away.push(mySeat); }
       state.seats = state.seats.filter(s => s.id !== me);
       state.players[me].left = true;
-      if (me === state.hostId) { const next = state.seats[0]; if (next) state.hostId = next.id; }
+      if (me === state.hostId) { const next = state.seats.find(s => !s.bot); if (next) state.hostId = next.id; }
       break;
     }
     case "chat": {
@@ -205,8 +253,8 @@ function shared(state) {
   const g = state.g;
   return {
     game: "mystery", code: state.code, status: roomStatus(state), settings: state.settings, closed: state.closed, catalog: CATALOG,
-    lobby: state.seats.map(s => ({ name: s.name, avatar: s.avatar, host: s.id === state.hostId, playing: state.inGame.includes(s.id) && running(state) })),
-    players: state.inGame.map((id, s) => { const x = seatInfo(state, id) || { name: "?", avatar: "" }; return { name: x.name, avatar: x.avatar, here: !state.away.includes(s) }; }),
+    lobby: state.seats.map(s => ({ name: s.name, avatar: s.avatar, bot: !!s.bot, host: s.id === state.hostId, playing: state.inGame.includes(s.id) && running(state) })),
+    players: state.inGame.map((id, s) => { const x = seatInfo(state, id) || { name: "?", avatar: "" }; return { name: x.name, avatar: x.avatar, bot: isBot(id), here: !state.away.includes(s) }; }),
     gameNo: state.gameNo, running: running(state), deadline: state.deadline, played: state.played,
     phaseMs: g && !g.finished ? (state.phaseStart && state.deadline ? state.deadline - state.phaseStart : phaseMs(state, g)) : 0,
     wins: Object.values(state.wins).sort((a, b) => b.wins - a.wins || a.games - b.games)

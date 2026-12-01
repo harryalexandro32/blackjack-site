@@ -117,7 +117,7 @@ Deno.serve(async req => {
       if (s.game === "checkers") return json({ table: { game: "checkers", settings: s.settings, humans: s.seats.length }, serverNow: now });
       if (s.game === "mystery") return json({ table: { game: "mystery", settings: s.settings, humans: s.seats.length, running: !!(s.g && !s.g.finished) }, serverNow: now });
       if (s.game === "heist") return json({ table: { game: "heist", settings: s.settings, humans: s.seats.filter((x: any) => x && !x.bot).length }, serverNow: now });
-      if (s.game === "mahjong") return json({ table: { game: "mahjong", minFaan: s.settings.minFaan || 0, pointValue: s.settings.pointValue, humans: s.seats.filter((x: any) => x && !x.bot).length }, serverNow: now });
+      if (s.game === "mahjong") return json({ table: { game: "mahjong", minFaan: s.settings.minFaan || 0, coach: s.settings.coach !== false, pointValue: s.settings.pointValue, humans: s.seats.filter((x: any) => x && !x.bot).length }, serverNow: now });
       return json({ table: {
         sb: s.settings.sb, bb: s.settings.bb, minBuyIn: s.settings.minBuyIn, maxSeats: s.settings.maxSeats, seated: s.table.seats.filter(Boolean).length,
         game: s.table.game || "holdem", odds: s.settings.odds || {}, step: s.table.step || 1, ante: s.table.ante || 0, straddle: !!s.table.straddle, runTwice: !!s.table.runTwice

@@ -113,7 +113,7 @@ $("formCreate").addEventListener("submit", async e => {
   try {
     store.set("pk-name", name);
     const { OnlineMahjong } = await online();
-    attach(await OnlineMahjong.create({ name, avatar: myAvatar(), pointValue, actSeconds: +$("crTime").value, skill: segValue("crSkill"), minFaan: +segValue("crMin") }));
+    attach(await OnlineMahjong.create({ name, avatar: myAvatar(), pointValue, actSeconds: +$("crTime").value, skill: segValue("crSkill"), minFaan: +segValue("crMin"), coach: segValue("crCoach") }));
   } catch (err) { $("crErr").textContent = err.message; }
   finally { $("btnCreate").disabled = false; }
 });
@@ -137,7 +137,7 @@ $("jnCode").addEventListener("change", async () => {
   try {
     const { peekRoom } = await online();
     const r = await peekRoom(code);
-    $("jnRules").textContent = !r ? "No open room with that code." : r.game !== "mahjong" ? (r.game === "capsa" ? "That code is a Capsa room. Join it from the Capsa page." : "That code is a poker table. Join it from the poker page.") : `${r.minFaan ? "3 faan to win" : "Any hand wins"} · ${fmt(r.pointValue)} a point · ${r.humans} of 4 seats taken by people`;
+    $("jnRules").textContent = !r ? "No open room with that code." : r.game !== "mahjong" ? (r.game === "capsa" ? "That code is a Capsa room. Join it from the Capsa page." : "That code is a poker table. Join it from the poker page.") : `${r.minFaan ? "3 faan to win" : "Any hand wins"} · ${fmt(r.pointValue)} a point · ${r.coach === false ? "no coach or hints · " : ""} ${r.humans} of 4 seats taken by people`;
   } catch {}
 });
 $("btnRejoin").addEventListener("click", async () => {
@@ -235,6 +235,9 @@ let selected = null, hintTile = null, lastLog = null, lastGame = null, lastTurn 
 // The coach. With coach mode on, every decision of yours comes with the advised move and the reasons for it;
 // with it off, the Hint button shows the advised move once. `advice` belongs to one decision (adviceKey).
 let coachOn = store.get("mj-coach", false), advice = null, adviceKey = "", hintOn = false, coachNote = "";
+// an online room's host can turn the coach and the Hint button off for everyone (local games always allow them)
+const coachAllowed = () => !view || view.coachAllowed !== false;
+const coaching = () => coachOn && coachAllowed();
 
 function tileEl(code, cls = "") {
   const el = document.createElement("div");
@@ -323,7 +326,7 @@ function render() {
   // the coach's advice for this decision (worked out once per decision, and only when it is wanted)
   const dKey = g && !g.finished ? `${g.no}:${g.logCount}:${o ? o.kind : "-"}` : "";
   if (dKey !== adviceKey) { adviceKey = dKey; advice = null; hintOn = false; if (o) coachNote = ""; }
-  if (dKey && (coachOn || hintOn) && !advice) { try { advice = advise(view); } catch { advice = null; } }
+  if (dKey && coachAllowed() && (coachOn || hintOn) && !advice) { try { advice = advise(view); } catch { advice = null; } }
   const tip = advice && advice.move ? advice.move : null;
   hintTile = tip && tip.type === "discard" ? tip.tile : null;
   const hb = $("myHand");
@@ -350,7 +353,7 @@ function render() {
   // claiming a discard (or robbing a kong)
   const claiming = !!(o && (o.kind === "claim" || o.kind === "rob"));
   $("claimRow").hidden = !claiming;
-  fill($("claimRow"), claiming ? JSON.stringify(o) + JSON.stringify(tip) + coachOn : "", box => {
+  fill($("claimRow"), claiming ? JSON.stringify(o) + JSON.stringify(tip) + coaching() + coachAllowed() : "", box => {
     if (!claiming) return;
     const what = document.createElement("div"); what.className = "what";
     const from = o.kind === "rob" ? g.kong.seat : g.last.by;
@@ -368,14 +371,14 @@ function render() {
     if (o.pung) btn("Pung", "primary", { type: "claim", claim: "pung" });
     (o.chows || []).forEach(pair => btn("Chow", "primary", { type: "claim", claim: "chow", tiles: pair }, [...pair, o.tile].sort(M.byTile)));
     btn("Pass", "ghost", { type: "claim", claim: "pass" });
-    if (!coachOn) { const h = document.createElement("button"); h.className = "ghost hint-btn"; h.textContent = "Hint"; h.onclick = showHint; box.appendChild(h); }
+    if (!coachOn && coachAllowed()) { const h = document.createElement("button"); h.className = "ghost hint-btn"; h.textContent = "Hint"; h.onclick = showHint; box.appendChild(h); }
   });
 
   // the coach's explanation
-  const coaching = coachOn && !!dKey && !!advice;
-  $("coachBox").hidden = !coaching;
-  fill($("coachBox"), coaching ? dKey + "|" + coachNote : "", box => {
-    if (!coaching) return;
+  const explain = coaching() && !!dKey && !!advice;
+  $("coachBox").hidden = !explain;
+  fill($("coachBox"), explain ? dKey + "|" + coachNote : "", box => {
+    if (!explain) return;
     const head = document.createElement("b"); head.textContent = "Coach"; box.appendChild(head);
     if (coachNote) { const p = document.createElement("p"); p.className = "said"; p.textContent = coachNote; box.appendChild(p); }
     advice.lines.forEach(line => { const p = document.createElement("p"); p.textContent = line; box.appendChild(p); });
@@ -387,6 +390,8 @@ function render() {
   $("btnStart").hidden = !(view.mode === "online" && view.isHost && !view.started);
   $("btnStart").textContent = view.sessions && view.sessions.length ? `Start session ${view.sessionNo}` : "Start the game";
   $("btnHint").disabled = !myTurn;
+  $("btnHint").hidden = !coachAllowed();
+  $("btnCoach").hidden = !coachAllowed();
 
   $("status").textContent = hintOn && advice && advice.short ? advice.short : statusText(g);
   renderLog(g);
@@ -461,7 +466,7 @@ function renderScores() {
   });
   const note = document.createElement("div");
   note.className = "pl watchers";
-  note.textContent = (view.minFaan ? "3 faan to win · " : "Any hand wins · ") + `${fmt(view.pointValue)} a point · ${view.games ? view.games.length : 0} hands played` + (view.mode === "online" && view.seats.some(x => x && x.bot) ? " · points won or lost against bots don't count as money" : "");
+  note.textContent = (view.minFaan ? "3 faan to win · " : "Any hand wins · ") + (view.coachAllowed === false ? "no coach or hints · " : "") + `${fmt(view.pointValue)} a point · ${view.games ? view.games.length : 0} hands played` + (view.mode === "online" && view.seats.some(x => x && x.bot) ? " · points won or lost against bots don't count as money" : "");
   box.appendChild(note);
 }
 
@@ -684,12 +689,12 @@ setInterval(tickClock, 250);
 function guard(fn) { return async (...a) => { try { await fn(...a); } catch (err) { $("status").textContent = err.message; } }; }
 async function sendMove(m) {
   // with the coach on, a throw that isn't the advised one gets a word about what it cost
-  if (coachOn && m.type === "discard") { try { coachNote = review(view, m.tile) || ""; } catch { coachNote = ""; } }
+  if (coaching() && m.type === "discard") { try { coachNote = review(view, m.tile) || ""; } catch { coachNote = ""; } }
   selected = null; hintTile = null;
   await ctrl.move(m);
 }
 // Hint: the coach's move for this decision, shown once (the tile or button lights up, the status line says it).
-function showHint() { if (!view || !view.game || !view.game.options) return; hintOn = true; advice = null; selected = null; render(); }
+function showHint() { if (!view || !view.game || !view.game.options || !coachAllowed()) return; hintOn = true; advice = null; selected = null; render(); }
 function drawCoachBtn() { const b = $("btnCoach"); b.setAttribute("aria-pressed", String(coachOn)); b.textContent = coachOn ? "Coach: on" : "Coach: off"; }
 $("btnCoach").onclick = () => { coachOn = !coachOn; store.set("mj-coach", coachOn); advice = null; drawCoachBtn(); if (view) render(); };
 $("myHand").addEventListener("click", guard(async e => {

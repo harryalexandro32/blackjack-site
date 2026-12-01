@@ -265,7 +265,7 @@ function renderPlayers(v, phase, inGame) {
       const el = document.createElement("div"); el.className = "wp";
       el.innerHTML = `<div class="pic">${avatarSvg(avatarOf(p))}</div><div class="nm"></div><div class="tag"></div>`;
       el.querySelector(".nm").textContent = p.name;
-      el.querySelector(".tag").textContent = p.host ? "Host" : "";
+      el.querySelector(".tag").textContent = p.host ? "Host" : p.bot ? "Bot" : "";
       box.appendChild(el);
     });
     return;
@@ -469,7 +469,7 @@ function renderLobby(v) {
     const row = document.createElement("div"); row.className = "pl";
     row.innerHTML = `<span>${miniAv(avatarOf(p))}<span></span></span><span class="pts"></span>`;
     row.children[0].lastChild.textContent = p.name + (p.name === view.myName ? " (you)" : "");
-    row.children[1].textContent = [p.host && "host", p.playing === false && v && !v.finished && "next case"].filter(Boolean).join(" · ");
+    row.children[1].textContent = [p.host && "host", p.bot && "bot", p.playing === false && v && !v.finished && "next case"].filter(Boolean).join(" · ");
     list.appendChild(row);
   });
   const sb = $("settingsBox");
@@ -484,6 +484,8 @@ function renderLobby(v) {
     [["sCase", "caseId"], ["sLevel", "level"], ["sRead", "readSeconds"], ["sClue", "clueSeconds"], ["sAsk", "askSeconds"], ["sAnswer", "answerSeconds"], ["sTalk", "talkSeconds"]]
       .forEach(([id, k]) => { if (document.activeElement !== $(id)) $(id).value = String(view.settings[k]); });
     $("levelField").hidden = view.settings.caseId !== "random";
+    $("btnAddBot").disabled = view.lobby.length >= 8;
+    $("btnRemoveBot").disabled = !view.lobby.some(p => p.bot);
   }
   $("btnHostLink").hidden = !(view.isHost && view.hostKey);
   $("btnClose").hidden = !view.isHost;
@@ -492,6 +494,8 @@ function renderLobby(v) {
   view.wins.forEach(w => { const r = document.createElement("div"); r.className = "pl"; r.innerHTML = "<span></span><b></b>"; r.firstChild.textContent = w.name + (w.sharp ? ` · ${w.sharp}🔍` : ""); r.lastChild.textContent = `${w.wins} of ${w.games}`; wins.appendChild(r); });
 }
 $("sCase").addEventListener("change", guard(() => ctrl.settings({ caseId: $("sCase").value })));
+$("btnAddBot").addEventListener("click", guard(() => ctrl.addBot()));
+$("btnRemoveBot").addEventListener("click", guard(() => ctrl.removeBot()));
 for (const [id, k] of [["sLevel", "level"], ["sRead", "readSeconds"], ["sClue", "clueSeconds"], ["sAsk", "askSeconds"], ["sAnswer", "answerSeconds"], ["sTalk", "talkSeconds"]]) $(id).addEventListener("change", guard(() => ctrl.settings({ [k]: +$(id).value })));
 
 // the story so far

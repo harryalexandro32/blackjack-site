@@ -21,7 +21,9 @@ export function validateSettings(s) {
   if (![20, 30, 60].includes(actSeconds)) fail("Pick a time to play from the list.");
   const skill = ["easy", "normal", "hard", "expert"].includes(s.skill) ? s.skill : "normal";
   const minFaan = int(s.minFaan) === 3 ? 3 : 0;
-  return { pointValue, actSeconds, skill, minFaan };
+  // the coach and the Hint button run in each browser; the host can turn them off for everyone
+  const coach = !(s.coach === false || s.coach === "off");
+  return { pointValue, actSeconds, skill, minFaan, coach };
 }
 
 export function newRoom({ code, settings, host, now }) {

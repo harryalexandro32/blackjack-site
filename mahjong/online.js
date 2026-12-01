@@ -43,8 +43,8 @@ function realtimeLib() {
 export async function peekRoom(code) { return (await call({ type: "peek", code })).table; }
 
 export class OnlineMahjong {
-  static async create({ name, avatar, pointValue, actSeconds, skill, minFaan }) {
-    const r = await call({ type: "create", game: "mahjong", name, avatar, settings: { pointValue, actSeconds, skill, minFaan } });
+  static async create({ name, avatar, pointValue, actSeconds, skill, minFaan, coach }) {
+    const r = await call({ type: "create", game: "mahjong", name, avatar, settings: { pointValue, actSeconds, skill, minFaan, coach } });
     if (r.hostKey) saveHostKey(r.state.code, r.hostKey);
     return OnlineMahjong.from(r);
   }
@@ -197,7 +197,7 @@ export class OnlineMahjong {
     const s = this.state, toLocal = ms => ms == null ? null : ms - this.offset;
     return {
       mode: "online", me: s.me, isHost: s.isHost, hostSeat: s.hostSeat, code: s.code, myName: s.myName,
-      seats: s.seats, game: s.view, gameNo: s.gameNo, minFaan: s.settings.minFaan || 0, pointValue: s.settings.pointValue, games: { length: s.games },
+      seats: s.seats, game: s.view, gameNo: s.gameNo, minFaan: s.settings.minFaan || 0, coachAllowed: s.settings.coach !== false, pointValue: s.settings.pointValue, games: { length: s.games },
       nextGameAt: toLocal(s.nextGameAt), deadline: toLocal(s.deadline), actMs: s.actMs,
       started: s.started, ended: !!(s.closed || s.left), summary: s.summary || null,
       chat: s.chat || [], sessions: s.sessions || [], ledger: s.ledger || [], ledgerResetAt: s.ledgerResetAt,

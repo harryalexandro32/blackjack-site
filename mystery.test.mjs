@@ -178,3 +178,27 @@ test("what each player sees: only their own card; the killer sees the clue texts
   assert.strictEqual(pub.finished, null);
   assert.strictEqual(inno.coroner.length, 1);
 });
+
+test("room bots: the host adds them, they play every phase at once, and a game with one person runs to the end", async () => {
+  const R = await import("./supabase/functions/_shared/mystery-room.js");
+  let now = 1000;
+  const state = R.newRoom({ code: "ABCDEF", settings: { caseId: "random" }, host: { id: "h", name: "Host", tokenHash: "x" }, now });
+  const act = (type, extra = {}) => R.applyAction(state, { type, ...extra }, { playerId: "h", now });
+  for (let i = 0; i < 3; i++) act("addBot");
+  assert.strictEqual(state.seats.filter(s => s.bot).length, 3);
+  assert.deepStrictEqual(R.publicState(state).lobby.map(p => p.bot), [false, true, true, true]);
+  act("removeBot"); act("addBot");
+  act("start");
+  const me = () => R.personalState(state, "h").view;
+  for (let step = 0; step < 60 && !me().finished; step++) {
+    const v = me();
+    // bots never hold the game up: it only ever waits on the one person
+    if (v.phase === "brief") act("ready");
+    else if (v.phase === "clue") act("clue", { clue: v.clues.find(x => !x.open).id });
+    else if (v.phase === "ask") { const other = v.cast.find(x => x.id !== v.card.id); act("ask", { char: other.id, topic: "person:" + v.cast.find(x => x.id !== other.id).id }); }
+    else if (v.phase === "answer") v.toAnswer.filter(q => !q.done).forEach(q => act("answer", { i: q.i, mode: "truth" }));
+    else if (v.phase === "accuse") { if (v.arrested.includes(v.me)) { now += 10 * 60 * 1000; act("tick"); } else act("accuse", { target: -1 }); }
+  }
+  assert.ok(me().finished, "the game ended");
+  assert.ok(me().qa.length >= 4, "bots asked questions");
+});
