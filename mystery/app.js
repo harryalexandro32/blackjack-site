@@ -145,7 +145,7 @@ function render() {
   const v = g(), me = view.me;
   const phase = !v ? "lobby" : v.finished ? "done" : v.phase;
   const inGame = !!v && me >= 0;
-  document.body.className = "mm-" + phase;
+  document.body.className = "mmp-" + phase;   // "mmp-": the phase names are also class names of parts (.mm-ask, .mm-clue, .mm-answer)
   cue.level(phase === "lobby" || phase === "done" || phase === "brief" ? 0 : phase === "accuse" && v.arrestRound ? 2 : 1);
   if (inGame && !v.finished) {
     const mine = myTurn(v, phase);

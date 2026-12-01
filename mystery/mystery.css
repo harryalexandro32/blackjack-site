@@ -4,9 +4,9 @@
 .ww-stage.mm-stage { background: radial-gradient(110% 80% at 50% 0%, #4a2424, #1a1010 62%, #0d0808); }
 .mm-stage::before { right: auto; left: 50%; top: -80px; width: 60%; height: 180px; transform: translateX(-50%); border-radius: 50%;
   background: radial-gradient(closest-side, rgba(255,236,190,.14), transparent); box-shadow: none; }
-body.mm-clue .mm-stage { background: radial-gradient(110% 80% at 50% 0%, #4a3a22, #1c150c 62%, #0e0a06); }
-body.mm-ask .mm-stage, body.mm-answer .mm-stage { background: radial-gradient(110% 80% at 50% 0%, #2c3a48, #11171d 62%, #080b0e); }
-body.mm-accuse .mm-stage { background: radial-gradient(110% 80% at 50% 0%, #5c1a1a, #220a0a 62%, #120505); }
+body.mmp-clue .mm-stage { background: radial-gradient(110% 80% at 50% 0%, #4a3a22, #1c150c 62%, #0e0a06); }
+body.mmp-ask .mm-stage, body.mmp-answer .mm-stage { background: radial-gradient(110% 80% at 50% 0%, #2c3a48, #11171d 62%, #080b0e); }
+body.mmp-accuse .mm-stage { background: radial-gradient(110% 80% at 50% 0%, #5c1a1a, #220a0a 62%, #120505); }
 .phase-banner { padding-right: 0; }
 
 /* the case file */
