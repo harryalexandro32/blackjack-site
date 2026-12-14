@@ -295,14 +295,16 @@
   window.CR_STEADY = function (el, name) {
     let max = 0, w = innerWidth, gone = 0;
     // what this bar needed last time on this page at this width, so even the first turn doesn't move the table
-    const key = () => "cr-bar:" + location.pathname + ":" + innerWidth;
-    const recall = () => { try { return Math.min(+localStorage.getItem(key()) || 0, Math.round(innerHeight * 0.55)); } catch { return 0; } };
+    const key = () => "cr-bar2:" + location.pathname + ":" + innerWidth;
+    const recall = () => { try { return Math.min(+localStorage.getItem(key()) || 0, Math.round(innerHeight * 0.4)); } catch { return 0; } };
     const hold = h => {
       max = h; el.style.minHeight = h + "px";
       document.documentElement.style.setProperty(name, h + "px");
       try { localStorage.setItem(key(), String(h)); } catch {}
     };
     const reset = () => { max = 0; el.style.minHeight = ""; };
+    // something on the page changed for good (the coach switched off, say): measure again, and remember the new size
+    el._steadyRefit = () => { reset(); requestAnimationFrame(() => { const h = el.offsetHeight; if (h) hold(h); }); };
     el.classList.add("steady");
     new ResizeObserver(() => {
       const h = el.offsetHeight;
@@ -316,6 +318,8 @@
       requestAnimationFrame(() => { const h = el.offsetHeight; if (h) hold(Math.max(h, recall())); });
     });
   };
+
+  window.CR_STEADY.refit = el => { if (el && el._steadyRefit) el._steadyRefit(); };
 
   // ---------- the action bar always in reach ----------
   // On a short screen (a laptop, a phone turned sideways, a tablet in portrait) the buttons under the table can

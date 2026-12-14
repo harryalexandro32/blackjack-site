@@ -696,7 +696,7 @@ async function sendMove(m) {
 // Hint: the coach's move for this decision, shown once (the tile or button lights up, the status line says it).
 function showHint() { if (!view || !view.game || !view.game.options || !coachAllowed()) return; hintOn = true; advice = null; selected = null; render(); }
 function drawCoachBtn() { const b = $("btnCoach"); b.setAttribute("aria-pressed", String(coachOn)); b.textContent = coachOn ? "Coach: on" : "Coach: off"; }
-$("btnCoach").onclick = () => { coachOn = !coachOn; store.set("mj-coach", coachOn); advice = null; drawCoachBtn(); if (view) render(); };
+$("btnCoach").onclick = () => { coachOn = !coachOn; store.set("mj-coach", coachOn); advice = null; drawCoachBtn(); if (view) render(); if (window.CR_STEADY && window.CR_STEADY.refit) window.CR_STEADY.refit($("crail")); };
 $("myHand").addEventListener("click", guard(async e => {
   const el = e.target.closest(".tile"); if (!el || !view || !view.game || !view.game.options || view.game.options.kind !== "turn") return;
   const i = [...$("myHand").children].indexOf(el);

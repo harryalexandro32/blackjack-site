@@ -205,3 +205,46 @@
   html.print-sheet #printArea .sheet-foot { margin-top: 12pt; font-size: 9pt; }
   @page { margin: 14mm; }
 }
+
+/* ---------- phones: a compact bar, so the table gets the screen ----------
+   One tight row of buttons with Coach and Cheat sheet beside them, a one-line status, the coach's words capped
+   at about four lines (scroll for more), and the header's numbers on one line. */
+@media (max-width: 720px) {
+  .crail { gap: 4px; padding-top: 6px; padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+    grid-template-columns: minmax(0, 1fr) auto; justify-items: stretch; align-items: center;
+    grid-template-areas: "status status" "coach coach" "claim claim" "hand hand" "timer timer" "act aid"; }
+  #status { grid-area: status; } #coachBox { grid-area: coach; } #claimRow { grid-area: claim; } #handWrap { grid-area: hand; justify-self: center; }
+  #myTimer { grid-area: timer; } #actRow, #betweenRow { grid-area: act; } .crail .aid-row { grid-area: aid; flex-wrap: nowrap; gap: 4px; }
+  .crail .status { font-size: .76rem; line-height: 1.25; min-height: 0; text-align: center; }
+  .mhand { --ht: min(44px, calc((100vw - 20px) / 14.4)); padding-top: 8px; }
+  .crail .act-row { gap: 5px; }
+  .crail .act-row button { padding: 7px 4px; font-size: .8rem; min-height: 34px; }
+  .crail .aid-row button { padding: 6px 8px; font-size: .7rem; min-height: 34px; white-space: nowrap; }
+  .coach-box { max-height: 4.6em; overflow-y: auto; font-size: .74rem; line-height: 1.3; padding: 4px 8px; gap: 2px; }
+  .coach-box b { font-size: .62rem; }
+  .claim-row { gap: 6px; }
+  body.at-mahjong .meters { gap: 4px 12px; }
+  body.at-mahjong .meter small { font-size: .5rem; }
+  body.at-mahjong .meter b { font-size: .84rem; }
+}
+@media (max-width: 720px) {
+  /* claiming takes the place of the Discard row, so the buttons always sit in one line with Coach and Cheat sheet */
+  .crail { grid-template-areas: "status status" "coach coach" "hand hand" "timer timer" "act aid"; }
+  #claimRow { grid-area: act; justify-content: flex-start; flex-wrap: wrap; gap: 4px 5px; }
+  .claim-row .what { font-size: .72rem; gap: 4px; }
+  .claim-row .what .tile { --tw: 24px; }
+  .claim-row button { min-width: 0; padding: 6px 10px; font-size: .8rem; min-height: 34px; }
+  .claim-row button .tile { --tw: 14px; }
+}
+@media (max-width: 720px) {
+  /* "Otto threw" in words doesn't fit in the row: the tile stays (it's also lit up on the table) */
+  .claim-row .what { font-size: 0; gap: 0; }
+  #claimRow { flex-wrap: nowrap; }
+  .crail .aid-row button { padding: 6px 7px; font-size: .68rem; }
+}
+@media (max-width: 720px) {
+  /* 14 tiles plus the gap before the one you drew fit the width; Hint stays small so Discard reads in one line */
+  .mhand { --ht: min(44px, calc((100vw - 24px) / 15.3)); }
+  #btnHint { flex: 0 0 auto; padding-inline: 14px; }
+  .crail .act-row button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
